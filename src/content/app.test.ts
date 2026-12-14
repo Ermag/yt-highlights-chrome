@@ -151,6 +151,103 @@ describe('content app (integration)', () => {
 		);
 	});
 
+	it("shows a comment's GIF on hover, unless GIFs are switched off in settings", async () => {
+		const url = 'https://i.ytimg.com/c_exp/Ugw/IMx_webp_animated.webp?rs=x';
+		const thread = document.createElement('ytd-comment-thread-renderer');
+		thread.innerHTML = `<ytd-comment-view-model id="comment"><div id="content">
+			<div id="content-text">7:30 the best bit</div>
+			<ytw-comment-image-attachment-view-model></ytw-comment-image-attachment-view-model>
+		</div></ytd-comment-view-model>`;
+		document.querySelector('#comments #contents')!.appendChild(thread);
+		// The MAIN-world bridge's part: tag the attachment when asked.
+		const tag = (event: Event): void => {
+			if (
+				(JSON.parse((event as CustomEvent<string>).detail) as ContentMessage).kind !==
+				'tag-comment-media'
+			)
+				return;
+			document
+				.querySelector('ytw-comment-image-attachment-view-model')
+				?.setAttribute('data-ytph-media', JSON.stringify({ url, width: 320, height: 240 }));
+		};
+		document.addEventListener('ytph:content', tag);
+		cleanups.push(() => {
+			document.removeEventListener('ytph:content', tag);
+		});
+
+		stubBridge(playerState());
+		await startApp();
+		await vi.advanceTimersByTimeAsync(4000);
+
+		const hover = async (): Promise<HTMLImageElement | null> => {
+			const marker = [...document.querySelectorAll('.ytph-marker')].find((m) =>
+				m.getAttribute('aria-label')?.includes('the best bit'),
+			)!;
+			marker.dispatchEvent(new MouseEvent('mouseleave'));
+			marker.dispatchEvent(new MouseEvent('mouseenter'));
+			await vi.advanceTimersByTimeAsync(500);
+			return document.querySelector<HTMLImageElement>('.ytph-tooltip img');
+		};
+		expect((await hover())?.getAttribute('src')).toBe(url);
+
+		// The switch lives on the extension's settings page, not in the player.
+		expect(document.querySelectorAll('.ytp-panel-menu .ytph-menuitem')).toHaveLength(1);
+		await globalThis.chrome.storage.local.set({ settings: { enabled: true, showGifs: false } });
+		expect(await hover()).toBeNull();
+	});
+
+	it('applies the player-control settings, live', async () => {
+		stubBridge(playerState());
+		await globalThis.chrome.storage.local.set({
+			settings: { showNav: false, showLabel: false, showCount: false, showMenuItem: false },
+		});
+		await startApp();
+		await vi.advanceTimersByTimeAsync(4000);
+
+		const controls = document.querySelector('.ytph-controls')!;
+		expect([...controls.classList]).toEqual(
+			expect.arrayContaining(['ytph-no-nav', 'ytph-no-label', 'ytph-no-count']),
+		);
+		expect(document.querySelector('.ytph-menuitem')).toBeNull();
+
+		await globalThis.chrome.storage.local.set({
+			settings: { showNav: true, showLabel: true, showCount: true, showMenuItem: true },
+		});
+		await vi.advanceTimersByTimeAsync(0);
+		const updated = document.querySelector('.ytph-controls')!;
+		expect(updated.classList.contains('ytph-no-nav')).toBe(false);
+		expect(updated.classList.contains('ytph-no-label')).toBe(false);
+		expect(document.querySelectorAll('.ytp-panel-menu .ytph-menuitem')).toHaveLength(1);
+
+		await globalThis.chrome.storage.local.set({ settings: { showMenuItem: false } });
+		await vi.advanceTimersByTimeAsync(0);
+		expect(document.querySelector('.ytph-menuitem')).toBeNull();
+	});
+
+	it('reads only the timestamp sources switched on, live', async () => {
+		addComment('7:30 from a comment');
+		stubBridge(playerState());
+		await globalThis.chrome.storage.local.set({ settings: { useComments: false } });
+		await startApp();
+		await vi.advanceTimersByTimeAsync(4000);
+
+		const labels = (): string[] =>
+			[...document.querySelectorAll('.ytph-marker')].map(
+				(m) => m.getAttribute('aria-label') ?? '',
+			);
+		expect(labels()).toHaveLength(3);
+		expect(labels().join()).not.toContain('from a comment');
+
+		// Comments switched on later are read then.
+		await globalThis.chrome.storage.local.set({ settings: { useDescription: false } });
+		await vi.advanceTimersByTimeAsync(4000);
+		expect(labels()).toEqual(['7:30  from a comment']);
+
+		await globalThis.chrome.storage.local.set({ settings: { useComments: false } });
+		await vi.advanceTimersByTimeAsync(0);
+		expect(labels()).toHaveLength(3);
+	});
+
 	it('hides the overlay when the stored setting is disabled', async () => {
 		stubBridge(playerState());
 		await globalThis.chrome.storage.local.set({ settings: { enabled: false } });

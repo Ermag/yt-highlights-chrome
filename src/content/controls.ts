@@ -23,10 +23,18 @@ export interface ControlsOptions {
 	readonly tooltip: Tooltip;
 }
 
+/** Which optional parts of the controls to show (the star button always shows). */
+export interface ControlParts {
+	readonly nav: boolean;
+	readonly label: boolean;
+	readonly count: boolean;
+}
+
 export interface Controls {
 	readonly element: HTMLElement;
 	update: (currentSeconds: number) => void;
 	setEnabledState: (enabled: boolean) => void;
+	setParts: (parts: ControlParts) => void;
 	destroy: () => void;
 }
 
@@ -168,6 +176,11 @@ export function createControls(options: ControlsOptions): Controls {
 			toggleOn = enabled;
 			element.classList.toggle('ytph-off', !enabled);
 			toggleButton.setAttribute('aria-pressed', String(enabled));
+		},
+		setParts: ({ nav, label: showLabel, count }) => {
+			element.classList.toggle('ytph-no-nav', !nav);
+			element.classList.toggle('ytph-no-label', !showLabel);
+			element.classList.toggle('ytph-no-count', !count);
 		},
 		destroy: () => {
 			clearTimeout(navAnchorTimer);

@@ -5,7 +5,7 @@
  * bridge) and the comments, rebuild highlights whenever either changes, keep the
  * UI in sync with playback, and tear everything down on navigation.
  */
-import { buildHighlights, type Highlight } from '../core';
+import { buildHighlights, type CommentInput, type Highlight } from '../core';
 import { noop, throttle, waitFor } from '../shared/async';
 import { onPageMessage, sendToPage, type PlayerState } from '../shared/protocol';
 import { scrollToSourceComment } from './comments';
@@ -22,7 +22,13 @@ import {
 import { createMarkers, type Markers } from './markers';
 import { mountSettingsMenuItem, type SettingsMenuItem } from './settings-menu';
 import { watchComments } from './sources';
-import { getSettings, onSettingsChanged, setEnabled } from './store';
+import {
+	DEFAULT_SETTINGS,
+	getSettings,
+	onSettingsChanged,
+	setEnabled,
+	type Settings,
+} from './store';
 import { createTooltip, type Tooltip } from './tooltip';
 
 interface Session {
@@ -31,7 +37,7 @@ interface Session {
 	 *  bridge sends synchronously already find this session installed. */
 	start: () => void;
 	onPlayerState: (state: PlayerState) => void;
-	onEnabledChange: () => void;
+	onSettingsChange: () => void;
 	dispose: () => void;
 }
 
@@ -40,15 +46,15 @@ const FOLLOW_UP_QUERY_MS = [1000, 3000];
 
 let session: Session | null = null;
 let latestState: PlayerState | null = null;
-let enabled = true;
+let settings: Settings = DEFAULT_SETTINGS;
 
 /** Starts following the page. Resolves to a stop function (used by tests). */
 export async function start(): Promise<() => void> {
-	enabled = (await getSettings()).enabled;
+	settings = await getSettings();
 
-	const offSettings = onSettingsChanged((settings) => {
-		enabled = settings.enabled;
-		session?.onEnabledChange();
+	const offSettings = onSettingsChanged((next) => {
+		settings = next;
+		session?.onSettingsChange();
 	});
 
 	const sync = (): void => {
@@ -81,6 +87,7 @@ export async function start(): Promise<() => void> {
 		session?.dispose();
 		session = null;
 		latestState = null;
+		settings = DEFAULT_SETTINGS;
 	};
 }
 
@@ -99,11 +106,13 @@ function createSession(videoId: string): Session {
 	let markers: Markers | null = null;
 	let controls: Controls | null = null;
 	let menuItem: SettingsMenuItem | null = null;
+	let settingsMenu: Element | null = null;
 
 	// Latest page state for this video whose DOM-derived fields can be trusted.
 	let page: PlayerState | null = null;
-	let comments: readonly string[] = [];
+	let comments: readonly CommentInput[] = [];
 	let watchingComments = false;
+	let followingUp = false;
 	// Set when the page never reported ready in time: take what the player has.
 	let acceptUnready = false;
 	let renderedKey: string | null = null;
@@ -112,13 +121,29 @@ function createSession(videoId: string): Session {
 		sendToPage({ kind: 'seek', seconds });
 	};
 	const onToggle = (): void => {
-		void setEnabled(!enabled);
+		void setEnabled(!settings.enabled);
 	};
 
-	const applyEnabled = (): void => {
-		markers?.setVisible(enabled);
-		controls?.setEnabledState(enabled);
-		menuItem?.setChecked(enabled);
+	// The settings-menu item can be switched off on the settings page.
+	const syncMenuItem = (): void => {
+		if (settings.showMenuItem && settingsMenu && !menuItem) {
+			menuItem = mountSettingsMenuItem(settingsMenu, { checked: settings.enabled, onToggle });
+		} else if (!settings.showMenuItem && menuItem) {
+			menuItem.destroy();
+			menuItem = null;
+		}
+	};
+
+	const applySettings = (): void => {
+		markers?.setVisible(settings.enabled);
+		controls?.setEnabledState(settings.enabled);
+		controls?.setParts({
+			nav: settings.showNav,
+			label: settings.showLabel,
+			count: settings.showCount,
+		});
+		syncMenuItem();
+		menuItem?.setChecked(settings.enabled);
 	};
 
 	// YouTube can rebuild the player chrome (ads, layout switches); re-attach
@@ -145,6 +170,7 @@ function createSession(videoId: string): Session {
 						tooltip,
 						progressBarWidthPx: query(SELECTORS.progressBar)?.getBoundingClientRect()
 							.width,
+						showMedia: () => settings.showGifs,
 					})
 				: null;
 
@@ -167,7 +193,7 @@ function createSession(videoId: string): Session {
 		if (focusIndex >= 0) focusableIn(controls.element)[focusIndex]?.focus();
 
 		keepMounted();
-		applyEnabled();
+		applySettings();
 		controls.update(getCurrentTime());
 	};
 
@@ -175,14 +201,29 @@ function createSession(videoId: string): Session {
 		if (!page || signal.aborted) return;
 		const highlights = buildHighlights({
 			// YouTube already puts description timestamps on the bar as chapters.
-			description: page.hasNativeChapters ? '' : page.description,
-			comments,
+			description: settings.useDescription && !page.hasNativeChapters ? page.description : '',
+			comments: settings.useComments ? comments : [],
 			durationSeconds: page.durationSeconds,
 		});
 		const key = `${page.durationSeconds}|${JSON.stringify(highlights)}`;
 		if (key === renderedKey) return;
 		renderedKey = key;
 		render(highlights, page.durationSeconds);
+	};
+
+	// Comments are page DOM as well: only read them once it is this video's (a
+	// page state has arrived), and not at all while they're switched off. Once
+	// started, watching carries on; switching comments off just ignores them.
+	const watchCommentsIfWanted = (): void => {
+		if (watchingComments || !page || !settings.useComments) return;
+		watchingComments = true;
+		watchComments(signal, (next) => {
+			comments = next;
+			// The description / chapter panels may have settled meanwhile; the
+			// bridge answers synchronously, so this lands before `refresh`.
+			sendToPage({ kind: 'query-player' });
+			refresh();
+		});
 	};
 
 	const usePageState = (state: PlayerState): void => {
@@ -192,16 +233,8 @@ function createSession(videoId: string): Session {
 			state.durationSeconds > 0 || !page
 				? state
 				: { ...state, durationSeconds: page.durationSeconds };
-		// Comments are page DOM as well: only read them once it is this video's.
-		if (!watchingComments) {
-			watchingComments = true;
-			watchComments(signal, (next) => {
-				comments = next;
-				// The description / chapter panels may have settled meanwhile; the
-				// bridge answers synchronously, so this lands before `refresh`.
-				sendToPage({ kind: 'query-player' });
-				refresh();
-			});
+		if (!followingUp) {
+			followingUp = true;
 			// The chapter panels can render just after the page reports ready, and
 			// nothing else may push afterwards (e.g. comments disabled): re-read.
 			for (const delayMs of FOLLOW_UP_QUERY_MS) {
@@ -211,20 +244,21 @@ function createSession(videoId: string): Session {
 				signal.addEventListener('abort', () => clearTimeout(timer), { once: true });
 			}
 		}
+		watchCommentsIfWanted();
 		refresh();
 	};
 
 	return {
 		videoId,
 		start: () => {
-			// The settings toggle is the extension's global on/off switch and its main
-			// discoverability surface, so it mounts on every /watch page — independent
-			// of whether this particular video has any highlights.
+			// The settings-menu toggle mirrors the star button, so (unless switched off
+			// on the settings page) it mounts on every /watch page — independent of
+			// whether this particular video has any highlights.
 			void waitForElement(SELECTORS.settingsMenu, { signal, timeoutMs: 20_000 })
 				.then((menu) => {
-					if (!signal.aborted) {
-						menuItem = mountSettingsMenuItem(menu, { checked: enabled, onToggle });
-					}
+					if (signal.aborted) return;
+					settingsMenu = menu;
+					syncMenuItem();
 				})
 				.catch(noop);
 
@@ -256,7 +290,11 @@ function createSession(videoId: string): Session {
 		onPlayerState: (state) => {
 			if (state.pageReady || acceptUnready) usePageState(state);
 		},
-		onEnabledChange: applyEnabled,
+		onSettingsChange: () => {
+			applySettings();
+			watchCommentsIfWanted();
+			refresh();
+		},
 		dispose: () => {
 			abort.abort();
 			markers?.destroy();

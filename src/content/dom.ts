@@ -16,6 +16,8 @@ export const SELECTORS = {
 	commentThread:
 		'ytd-comment-thread-renderer, ytd-comment-view-model#comment, ytd-comment-renderer#comment',
 	commentText: '#content-text',
+	/** One comment (not its thread): its text, attachments, but no replies. */
+	comment: 'ytd-comment-view-model, ytd-comment-renderer',
 } as const;
 
 export function query<E extends Element = Element>(

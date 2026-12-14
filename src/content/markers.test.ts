@@ -119,6 +119,42 @@ describe('createMarkers', () => {
 		expect(tooltip.hide).toHaveBeenCalled();
 	});
 
+	describe('comment GIFs', () => {
+		const media = { url: 'https://i.ytimg.com/a.webp', width: 10, height: 10 };
+		const withGif = (seconds: number): Highlight => ({ ...h(seconds, 'gif'), media });
+
+		it("passes the cluster's first GIF to the tooltip", () => {
+			const tooltip = fakeTooltip();
+			const { element } = createMarkers({
+				highlights: [h(0, 'A'), withGif(2)],
+				durationSeconds: 600,
+				onSeek: vi.fn(),
+				tooltip,
+			});
+			buttons(element)[0]?.dispatchEvent(new MouseEvent('mouseenter'));
+			expect(tooltip.show).toHaveBeenCalledWith(expect.anything(), ['0  A', '2  gif'], media);
+		});
+
+		it('asks on every hover whether GIFs are wanted', () => {
+			const tooltip = fakeTooltip();
+			let wanted = false;
+			const { element } = createMarkers({
+				highlights: [withGif(0)],
+				durationSeconds: 600,
+				onSeek: vi.fn(),
+				tooltip,
+				showMedia: () => wanted,
+			});
+			const marker = buttons(element)[0]!;
+			marker.dispatchEvent(new MouseEvent('mouseenter'));
+			expect(tooltip.show).toHaveBeenLastCalledWith(marker, ['0  gif']);
+
+			wanted = true;
+			marker.dispatchEvent(new MouseEvent('mouseenter'));
+			expect(tooltip.show).toHaveBeenLastCalledWith(marker, ['0  gif'], media);
+		});
+	});
+
 	it('toggles visibility and cleans up', () => {
 		const tooltip = fakeTooltip();
 		const markers = createMarkers({

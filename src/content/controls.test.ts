@@ -116,6 +116,20 @@ describe('createControls', () => {
 		expect(q(element, '.ytph-toggle')?.getAttribute('aria-pressed')).toBe('false');
 	});
 
+	it('hides the parts switched off in settings, never the toggle', () => {
+		const { element, setParts } = createControls(opts());
+		setParts({ nav: false, label: false, count: false });
+		expect([...element.classList]).toEqual(
+			expect.arrayContaining(['ytph-no-nav', 'ytph-no-label', 'ytph-no-count']),
+		);
+		expect(q(element, '.ytph-toggle')).not.toBeNull();
+
+		setParts({ nav: true, label: false, count: true });
+		expect(element.classList.contains('ytph-no-nav')).toBe(false);
+		expect(element.classList.contains('ytph-no-label')).toBe(true);
+		expect(element.classList.contains('ytph-no-count')).toBe(false);
+	});
+
 	it('names the highlight prev/next will jump to in a tooltip on hover', () => {
 		const tooltip = fakeTooltip();
 		const { element } = createControls(opts({ tooltip }));

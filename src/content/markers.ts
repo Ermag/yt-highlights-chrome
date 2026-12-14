@@ -26,6 +26,9 @@ export interface MarkersOptions {
 	readonly tooltip: Tooltip;
 	/** Progress-bar width, used to cluster by pixels rather than a fixed percent. */
 	readonly progressBarWidthPx?: number | undefined;
+	/** Whether to put a comment's GIF in the tooltip. Asked on every hover, so a
+	 *  settings change applies without a re-render. Defaults to yes. */
+	readonly showMedia?: () => boolean;
 }
 
 export interface Markers {
@@ -35,7 +38,14 @@ export interface Markers {
 }
 
 export function createMarkers(options: MarkersOptions): Markers {
-	const { highlights, durationSeconds, onSeek, tooltip, progressBarWidthPx } = options;
+	const {
+		highlights,
+		durationSeconds,
+		onSeek,
+		tooltip,
+		progressBarWidthPx,
+		showMedia = () => true,
+	} = options;
 
 	const element = document.createElement('div');
 	element.className = 'ytph-markers';
@@ -48,7 +58,7 @@ export function createMarkers(options: MarkersOptions): Markers {
 	element.style.setProperty('--ytph-marker-width', `${markerWidthPx(clusters, barWidth)}px`);
 
 	for (const cluster of clusters) {
-		element.appendChild(createMarker(cluster, durationSeconds, onSeek, tooltip));
+		element.appendChild(createMarker(cluster, durationSeconds, onSeek, tooltip, showMedia));
 	}
 
 	return {
@@ -68,8 +78,11 @@ function createMarker(
 	durationSeconds: number,
 	onSeek: (seconds: number) => void,
 	tooltip: Tooltip,
+	showMedia: () => boolean,
 ): HTMLButtonElement {
 	const lines = clusterLines(cluster);
+	// One GIF per marker: the earliest highlight in the cluster that has one.
+	const media = cluster.highlights.find((highlight) => highlight.media)?.media;
 
 	const marker = document.createElement('button');
 	marker.type = 'button';
@@ -89,7 +102,8 @@ function createMarker(
 		onSeek(cluster.seconds);
 	});
 	const show = (): void => {
-		tooltip.show(marker, lines);
+		if (media && showMedia()) tooltip.show(marker, lines, media);
+		else tooltip.show(marker, lines);
 	};
 	const hide = (): void => {
 		tooltip.hide();

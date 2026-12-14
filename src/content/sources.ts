@@ -7,8 +7,11 @@
  * (The description is read by the MAIN-world bridge — see src/page/description.ts
  * — because its `textContent` is truncated in the collapsed state.)
  */
+import type { CommentInput } from '../core';
 import { debounce, waitFor, waitForStableCount } from '../shared/async';
+import { ATTACHMENT_SELECTOR, MEDIA_ATTRIBUTE, decodeMedia } from '../shared/comment-media';
 import { readElementText } from '../shared/dom-text';
+import { sendToPage } from '../shared/protocol';
 import { SELECTORS, query, queryAll, waitForElement } from './dom';
 
 const MAX_COMMENTS = 60;
@@ -17,7 +20,7 @@ const CHECK_INTERVAL_MS = 250;
 const CHANGE_DEBOUNCE_MS = 400;
 
 /**
- * Calls `onChange` with the comment texts once the first batch has settled (or
+ * Calls `onChange` with the comments (text, plus any attached GIF) once the first batch has settled (or
  * failed to load), then again whenever more threads load, until `signal`
  * aborts. Comments accumulate — first seen first, capped — so re-sorting the
  * section (e.g. "Newest first") adds to the top comments rather than replacing
@@ -25,7 +28,7 @@ const CHANGE_DEBOUNCE_MS = 400;
  */
 export function watchComments(
 	signal: AbortSignal,
-	onChange: (comments: readonly string[]) => void,
+	onChange: (comments: readonly CommentInput[]) => void,
 ): void {
 	void (async () => {
 		const container = await waitForElement<HTMLElement>(SELECTORS.comments, {
@@ -34,7 +37,7 @@ export function watchComments(
 		}).catch(() => null);
 		if (!container || signal.aborted) return;
 
-		const seen: string[] = [];
+		const seen: CommentInput[] = [];
 		let lastCount = -1;
 		let settled = false;
 		const emit = (): void => {
@@ -44,7 +47,9 @@ export function watchComments(
 			const count = countThreads(container);
 			if (count === lastCount) return;
 			lastCount = count;
-			const fresh = readThreads(container).filter((text) => !seen.includes(text));
+			const fresh = readThreads(container).filter(
+				(comment) => !seen.some((known) => known.text === comment.text),
+			);
 			const room = MAX_COMMENTS - seen.length;
 			if (fresh.length === 0 || room <= 0) return;
 			seen.push(...fresh.slice(0, room));
@@ -97,11 +102,26 @@ async function settleFirstBatch(container: HTMLElement, signal: AbortSignal): Pr
 	}
 }
 
-const readThreads = (container: ParentNode): readonly string[] =>
-	queryAll(SELECTORS.commentThread, container)
+function readThreads(container: ParentNode): readonly CommentInput[] {
+	// The page bridge copies each GIF's URL onto its element, synchronously.
+	sendToPage({ kind: 'tag-comment-media' });
+	return queryAll(SELECTORS.commentThread, container)
 		.slice(0, MAX_COMMENTS)
-		.map((thread) => readElementText(query(SELECTORS.commentText, thread)))
-		.filter((text) => text.length > 0);
+		.flatMap((thread) => {
+			const textElement = query(SELECTORS.commentText, thread);
+			const text = readElementText(textElement);
+			if (text.length === 0) return [];
+			const media = textElement && readMedia(textElement);
+			return [media ? { text, media } : { text }];
+		});
+}
+
+/** The GIF attached to the comment `textElement` belongs to — not to its replies,
+ *  which render outside that comment's own element. */
+function readMedia(textElement: Element): CommentInput['media'] {
+	const comment = textElement.closest(SELECTORS.comment) ?? textElement.parentElement;
+	return decodeMedia(comment?.querySelector(ATTACHMENT_SELECTOR)?.getAttribute(MEDIA_ATTRIBUTE));
+}
 
 const countThreads = (container: ParentNode): number =>
 	container.querySelectorAll(SELECTORS.commentThread).length;

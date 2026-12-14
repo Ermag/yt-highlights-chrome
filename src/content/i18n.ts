@@ -10,6 +10,19 @@ const MESSAGES = {
 	hideHighlights: 'Hide highlights',
 	noHighlights: 'No highlights in this video',
 	openSourceComment: 'Go to comment',
+	settingHighlights: 'Show highlights',
+	settingHighlightsHint: 'Markers on the progress bar and highlight controls in the player.',
+	settingGifs: 'Comment GIFs',
+	settingGifsHint: 'Show the GIF from a timestamped comment when you hover its highlight.',
+	settingsPlayerControls: 'Player controls',
+	settingNav: 'Previous and next buttons',
+	settingLabel: 'Current highlight name',
+	settingCount: 'Highlight count on the star button',
+	settingMenuItem: "Switch in the player's settings menu",
+	settingsSources: 'Find timestamps in',
+	settingDescription: 'Video description',
+	settingDescriptionHint: 'Skipped when YouTube already shows chapters.',
+	settingComments: 'Comments',
 } as const;
 
 export type MessageKey = keyof typeof MESSAGES;

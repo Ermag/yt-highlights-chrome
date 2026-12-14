@@ -1,5 +1,8 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import type { CommentInput } from '../core';
+import { ATTACHMENT_SELECTOR, MEDIA_ATTRIBUTE } from '../shared/comment-media';
+import { onContentMessage } from '../shared/protocol';
 import { watchComments } from './sources';
 
 beforeEach(() => {
@@ -29,11 +32,59 @@ function addThread(contents: HTMLElement, ...nodes: (Node | string)[]): void {
 	contents.appendChild(thread);
 }
 
+/** Reports comment texts only; see `watchRaw` for the GIFs. */
 const watch = (signal = new AbortController().signal) => {
-	const onChange = vi.fn<(comments: readonly string[]) => void>();
-	watchComments(signal, onChange);
+	const onChange = vi.fn<(texts: readonly string[]) => void>();
+	watchComments(signal, (comments) => {
+		onChange(comments.map((comment) => comment.text));
+	});
 	return onChange;
 };
+
+const watchRaw = () => {
+	const onChange = vi.fn<(comments: readonly CommentInput[]) => void>();
+	watchComments(new AbortController().signal, onChange);
+	return onChange;
+};
+
+const GIF_URL = 'https://i.ytimg.com/c_exp/Ugw/IMx_webp_animated_original_aspect_ratio.webp?rs=x';
+
+/** A thread in YouTube's current layout: comment (text + attachment), then replies. */
+function addGifThread(
+	contents: HTMLElement,
+	text: string,
+	gifOn: 'comment' | 'reply' | 'none' = 'comment',
+): HTMLElement {
+	const thread = document.createElement('ytd-comment-thread-renderer');
+	const comment = (body: string, withGif: boolean): HTMLElement => {
+		const vm = document.createElement('ytd-comment-view-model');
+		const content = document.createElement('div');
+		content.id = 'content';
+		const textEl = document.createElement('div');
+		textEl.id = 'content-text';
+		textEl.textContent = body;
+		content.appendChild(textEl);
+		if (withGif) content.appendChild(document.createElement(ATTACHMENT_SELECTOR));
+		vm.appendChild(content);
+		return vm;
+	};
+	const replies = document.createElement('div');
+	replies.id = 'replies';
+	replies.appendChild(comment('a reply', gifOn === 'reply'));
+	thread.append(comment(text, gifOn === 'comment'), replies);
+	contents.appendChild(thread);
+	return thread;
+}
+
+/** Stands in for the MAIN-world bridge: tags attachments when asked. */
+function fakeBridge(value: string): () => void {
+	return onContentMessage((message) => {
+		if (message.kind !== 'tag-comment-media') return;
+		for (const el of document.querySelectorAll(ATTACHMENT_SELECTOR)) {
+			el.setAttribute(MEDIA_ATTRIBUTE, value);
+		}
+	});
+}
 
 describe('watchComments', () => {
 	it('reports the stabilised, non-empty comment texts', async () => {
@@ -135,6 +186,41 @@ describe('watchComments', () => {
 			'2:00 newest',
 			'spam',
 		]);
+	});
+
+	it("attaches a comment's GIF, tagged by the page bridge just before reading", async () => {
+		const off = fakeBridge(JSON.stringify({ url: GIF_URL, width: 498, height: 280 }));
+		const contents = mountSection();
+		addGifThread(contents, '3:45 the drop');
+		addGifThread(contents, '5:00 no gif here', 'none');
+		const onChange = watchRaw();
+		await vi.advanceTimersByTimeAsync(3000);
+		off();
+
+		expect(onChange).toHaveBeenCalledWith([
+			{ text: '3:45 the drop', media: { url: GIF_URL, width: 498, height: 280 } },
+			{ text: '5:00 no gif here' },
+		]);
+	});
+
+	it("doesn't give a comment its reply's GIF", async () => {
+		const off = fakeBridge(JSON.stringify({ url: GIF_URL, width: 1, height: 1 }));
+		addGifThread(mountSection(), '3:45 the drop', 'reply');
+		const onChange = watchRaw();
+		await vi.advanceTimersByTimeAsync(3000);
+		off();
+
+		expect(onChange).toHaveBeenCalledWith([{ text: '3:45 the drop' }]);
+	});
+
+	it('drops a GIF whose URL is not on YouTube’s image hosts', async () => {
+		const off = fakeBridge(JSON.stringify({ url: 'https://evil.example/x.gif' }));
+		addGifThread(mountSection(), '3:45 the drop');
+		const onChange = watchRaw();
+		await vi.advanceTimersByTimeAsync(3000);
+		off();
+
+		expect(onChange).toHaveBeenCalledWith([{ text: '3:45 the drop' }]);
 	});
 
 	it('restores the nudged section style as soon as it is aborted', async () => {

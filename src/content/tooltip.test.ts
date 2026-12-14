@@ -56,4 +56,45 @@ describe('createTooltip', () => {
 		vi.advanceTimersByTime(400);
 		expect(tipEl()?.hidden).toBe(true);
 	});
+
+	describe('with a comment GIF', () => {
+		const url = 'https://i.ytimg.com/c_exp/a.webp';
+
+		it('shows the GIF under the text, scaled to fit', () => {
+			const tip = createTooltip(document.body, 0);
+			tip.show(anchorEl(), ['3:45  the drop'], { url, width: 498, height: 280 });
+
+			const img = tipEl()?.querySelector('img');
+			expect(img?.getAttribute('src')).toBe(url);
+			expect(img?.alt).toBe('');
+			expect([img?.width, img?.height]).toEqual([160, 90]);
+			expect(tipEl()?.textContent).toBe('3:45  the drop');
+		});
+
+		it('keeps a small GIF at its own size, and sizes an unknown one by width', () => {
+			const tip = createTooltip(document.body, 0);
+			tip.show(anchorEl(), ['x'], { url, width: 100, height: 50 });
+			expect(tipEl()?.querySelector('img')?.width).toBe(100);
+			tip.show(anchorEl(), ['x'], { url, width: 0, height: 0 });
+			expect(tipEl()?.querySelector('img')?.width).toBe(160);
+		});
+
+		it('refuses an untrusted URL', () => {
+			const tip = createTooltip(document.body, 0);
+			tip.show(anchorEl(), ['x'], { url: 'https://evil.example/x.gif', width: 1, height: 1 });
+			expect(tipEl()?.querySelector('img')).toBeNull();
+			expect(tipEl()?.hidden).toBe(false);
+		});
+
+		it('drops the GIF when hidden, and when the next tooltip has none', () => {
+			const tip = createTooltip(document.body, 0);
+			tip.show(anchorEl(), ['x'], { url, width: 1, height: 1 });
+			tip.hide();
+			expect(tipEl()?.querySelector('img')).toBeNull();
+
+			tip.show(anchorEl(), ['x'], { url, width: 1, height: 1 });
+			tip.show(anchorEl(), ['y']);
+			expect(tipEl()?.querySelector('img')).toBeNull();
+		});
+	});
 });
