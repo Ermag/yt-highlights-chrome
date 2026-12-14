@@ -48,11 +48,13 @@ export function mergeEntries(entries: readonly RawEntry[]): readonly Highlight[]
 	return seconds
 		.map((second) => {
 			const atSecond = entries.filter((entry) => entry.seconds === second);
+			const media = atSecond.find((entry) => entry.media)?.media;
 			return {
 				seconds: second,
 				stamp: formatSeconds(second),
 				labels: distinctLabels(atSecond),
 				sources: distinctSources(atSecond),
+				...(media ? { media } : {}),
 			};
 		})
 		.toSorted((a, b) => a.seconds - b.seconds);

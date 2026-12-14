@@ -1,5 +1,22 @@
 # Changelog
 
+## 4.2.0
+
+### Added
+
+- Comment GIFs: when a comment's timestamp becomes a highlight and the comment
+  has a GIF attached, hovering the marker shows the GIF in the tooltip.
+- A settings page, opened from the toolbar icon or from Options on the
+  extension's menu. Changes apply straight away to open videos.
+    - Show highlights (the same switch as the star button in the player).
+    - Player controls: previous and next buttons, the current highlight's name,
+      the highlight count on the star button, and the switch in the player's
+      settings menu.
+    - Where to find timestamps: the video description, the comments, and whether
+      to show comment GIFs.
+- Every setting is on by default, so nothing changes until you turn something
+  off.
+
 ## 4.1.3
 
 ### Fixed

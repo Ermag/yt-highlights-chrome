@@ -100,6 +100,15 @@
 	display: none;
 }
 
+/* A comment's GIF, under the tooltip text. Sized by tooltip.ts (≤160px). */
+.ytph-tooltip-media {
+	display: block;
+	max-width: 100%;
+	height: auto;
+	margin-top: 6px;
+	border-radius: 4px;
+}
+
 /* --------------------------------------------------- player controls --- */
 
 .ytph-controls {
@@ -245,6 +254,14 @@
 .ytph-controls.ytph-empty .ytph-prev,
 .ytph-controls.ytph-empty .ytph-next,
 .ytph-controls.ytph-empty .ytph-label {
+	display: none;
+}
+
+/* Parts switched off on the settings page. */
+.ytph-controls.ytph-no-nav .ytph-prev,
+.ytph-controls.ytph-no-nav .ytph-next,
+.ytph-controls.ytph-no-label .ytph-label,
+.ytph-controls.ytph-no-count .ytph-badge {
 	display: none;
 }
 

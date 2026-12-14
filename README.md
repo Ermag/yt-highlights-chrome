@@ -17,7 +17,12 @@ comments and renders them as clickable highlight markers on the YouTube player.
 - **Player controls** — previous / next highlight, the current highlight's label,
   and a show/hide toggle. Also mirrored in the player settings menu.
 - **Click to jump** — a marker seeks straight to its timestamp.
-- **Setting remembered** across sessions (`chrome.storage`).
+- **Comment GIFs** — hover a marker to see the GIF from the comment that
+  timestamped it (only for comments that point at a single moment).
+- **Settings page** — click the toolbar icon, or right-click it → Options. Turn
+  each part of the player UI on or off (prev/next, label, count, settings-menu
+  item) and pick where timestamps come from (description, comments, comment
+  GIFs). Changes apply right away and are remembered (`chrome.storage`).
 - Keyboard accessible, hides during ads, and leaves YouTube's own chapters alone.
 
 ## Install
@@ -57,6 +62,7 @@ src/
   shared/      cross-world message bus + async primitives
   page/        MAIN world: the #movie_player API + the full description text
   content/     ISOLATED world: DOM, the overlay UI, and the per-video lifecycle
+  options/     the settings page (toolbar popup + embedded options page)
   styles/      content.css
   manifest.json
 scripts/build.mjs   esbuild → dist/{content,page}.js + assets

@@ -34,7 +34,11 @@ export type PageMessage =
 
 /** ISOLATED -> MAIN. */
 export type ContentMessage =
-	{ readonly kind: 'query-player' } | { readonly kind: 'seek'; readonly seconds: number };
+	| { readonly kind: 'query-player' }
+	| { readonly kind: 'seek'; readonly seconds: number }
+	/** Tag comment GIF attachments with their URLs (see shared/comment-media.ts).
+	 *  Handled synchronously, so the tags are there once `sendToPage` returns. */
+	| { readonly kind: 'tag-comment-media' };
 
 function publish(eventName: string, message: unknown): void {
 	document.dispatchEvent(new CustomEvent(eventName, { detail: JSON.stringify(message) }));

@@ -36,11 +36,17 @@ export default tseslint.config(
 	},
 
 	// Functional-programming guardrails for the pure layer (src/core, src/shared).
-	// src/content and src/page are the imperative DOM shell — kept thin, but not
-	// held to no-mutation / no-let.
+	// src/content, src/page and src/options are the imperative DOM shell — kept
+	// thin, but not held to no-mutation / no-let.
 	{
 		files: ['src/**/*.ts'],
-		ignores: ['src/**/*.test.ts', 'src/**/*.fixtures.ts', 'src/content/**', 'src/page/**'],
+		ignores: [
+			'src/**/*.test.ts',
+			'src/**/*.fixtures.ts',
+			'src/content/**',
+			'src/page/**',
+			'src/options/**',
+		],
 		plugins: { functional },
 		rules: {
 			'functional/no-let': ['warn', { allowInForLoopInit: true }],

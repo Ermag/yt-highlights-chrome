@@ -1,0 +1,182 @@
+/* Settings page: the toolbar popup and the embedded options page (options.html). */
+
+:root {
+	color-scheme: light dark;
+	--bg: #fff;
+	--fg: #1f1f1f;
+	--muted: #5f6368;
+	--divider: #e3e3e3;
+	--track: #c4c7c5;
+	--accent: #c00;
+	--thumb: #fff;
+	--focus: #0b57d0;
+}
+
+@media (prefers-color-scheme: dark) {
+	:root {
+		--bg: #202124;
+		--fg: #e3e3e3;
+		--muted: #9aa0a6;
+		--divider: #3c4043;
+		--track: #5f6368;
+		--accent: #ff4e45;
+		--thumb: #fff;
+		--focus: #a8c7fa;
+	}
+}
+
+* {
+	box-sizing: border-box;
+}
+
+html,
+body {
+	margin: 0;
+	background: var(--bg);
+	color: var(--fg);
+	font:
+		13px/1.4 system-ui,
+		-apple-system,
+		'Segoe UI',
+		Roboto,
+		sans-serif;
+}
+
+/* The popup sizes itself to the content; the embedded options dialog does too. */
+.settings {
+	width: 340px;
+	max-width: 100%;
+	padding: 14px 16px 10px;
+}
+
+.header {
+	display: flex;
+	align-items: center;
+	gap: 10px;
+	padding-bottom: 10px;
+}
+
+.name {
+	margin: 0;
+	font-size: 15px;
+	font-weight: 600;
+}
+
+.section {
+	border-top: 1px solid var(--divider);
+}
+
+.heading {
+	margin: 12px 0 2px;
+	color: var(--muted);
+	font-size: 11px;
+	font-weight: 600;
+	letter-spacing: 0.04em;
+	text-transform: uppercase;
+}
+
+.row {
+	display: flex;
+	align-items: center;
+	gap: 16px;
+	padding: 9px 0;
+}
+
+.section > .row:first-child {
+	padding-top: 12px;
+}
+
+.section:last-of-type {
+	padding-bottom: 6px;
+}
+
+/* A switch that only applies while another one is on (e.g. GIFs need comments). */
+.row.unavailable .text {
+	opacity: 0.5;
+}
+
+.row.unavailable .title {
+	cursor: default;
+}
+
+.text {
+	flex: 1;
+	min-width: 0;
+}
+
+.title {
+	display: block;
+	font-weight: 500;
+	cursor: pointer;
+}
+
+.hint {
+	margin: 2px 0 0;
+	color: var(--muted);
+	font-size: 12px;
+}
+
+/* ------------------------------------------------------------- switch --- */
+
+.switch {
+	appearance: none;
+	flex: none;
+	position: relative;
+	width: 34px;
+	height: 20px;
+	margin: 0;
+	border-radius: 10px;
+	background: var(--track);
+	cursor: pointer;
+	transition: background-color 0.15s;
+}
+
+.switch::before {
+	content: '';
+	position: absolute;
+	top: 3px;
+	left: 3px;
+	width: 14px;
+	height: 14px;
+	border-radius: 50%;
+	background: var(--thumb);
+	box-shadow: 0 1px 2px rgba(0, 0, 0, 0.3);
+	transition: transform 0.15s;
+}
+
+.switch:checked {
+	background: var(--accent);
+}
+
+.switch:checked::before {
+	transform: translateX(14px);
+}
+
+.switch:focus-visible {
+	outline: 2px solid var(--focus);
+	outline-offset: 2px;
+}
+
+/* Until the stored settings have loaded, or while unavailable. */
+.switch:disabled {
+	opacity: 0.4;
+	cursor: default;
+}
+
+@media (prefers-reduced-motion: reduce) {
+	.switch,
+	.switch::before {
+		transition: none;
+	}
+}
+
+.footer {
+	padding-top: 8px;
+	border-top: 1px solid var(--divider);
+	color: var(--muted);
+	font-size: 11px;
+}
+
+.footer:empty {
+	display: none;
+}

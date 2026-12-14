@@ -1,0 +1,29 @@
+<!doctype html>
+<!--
+	The extension's settings. One page, shown both as the toolbar popup
+	(`action.default_popup`) and as the embedded options page (`options_ui`).
+	options.ts builds the switches and fills in the localized text.
+-->
+<html lang="en">
+	<head>
+		<meta charset="utf-8" />
+		<meta name="viewport" content="width=device-width, initial-scale=1" />
+		<meta name="color-scheme" content="light dark" />
+		<title>Highlights for YouTube</title>
+		<link rel="stylesheet" href="options.css" />
+		<script src="options.js" defer></script>
+	</head>
+	<body>
+		<main class="settings">
+			<header class="header">
+				<img class="logo" src="img/icon-48.png" width="24" height="24" alt="" />
+				<h1 class="name" data-extension-name>Highlights for YouTube</h1>
+			</header>
+
+			<!-- Filled from the section list in options.ts. -->
+			<div data-settings></div>
+
+			<footer class="footer" data-version></footer>
+		</main>
+	</body>
+</html>

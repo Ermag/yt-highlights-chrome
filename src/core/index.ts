@@ -6,4 +6,11 @@ export { buildHighlights } from './highlights';
 export type { HighlightInput } from './highlights';
 export { activeHighlight, nextHighlight, previousHighlight } from './navigate';
 export { positionPercent, clusterByProximity } from './layout';
-export type { Highlight, HighlightCluster, HighlightSource, RawEntry } from './types';
+export type {
+	CommentInput,
+	CommentMedia,
+	Highlight,
+	HighlightCluster,
+	HighlightSource,
+	RawEntry,
+} from './types';

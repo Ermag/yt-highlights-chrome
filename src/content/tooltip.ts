@@ -1,12 +1,17 @@
 /**
- * A single shared tooltip element. Text-only (`textContent`) — this is where v3's
- * comment-driven XSS lived, via `innerHTML` into Tippy.
+ * A single shared tooltip element. Text goes in via `textContent` only — this is
+ * where v3's comment-driven XSS lived, via `innerHTML` into Tippy. The optional
+ * comment GIF is an `<img>` whose URL was validated on the way in
+ * (shared/comment-media.ts) and is checked again here.
  *
  * `show` waits `showDelayMs` before appearing (matching a native tooltip); `hide`
  * cancels any pending show.
  */
+import type { CommentMedia } from '../core';
+import { isTrustedMediaUrl } from '../shared/comment-media';
+
 export interface Tooltip {
-	show: (anchor: Element, lines: readonly string[]) => void;
+	show: (anchor: Element, lines: readonly string[], media?: CommentMedia) => void;
 	hide: () => void;
 	destroy: () => void;
 }
@@ -14,6 +19,8 @@ export interface Tooltip {
 const EDGE_GAP = 8;
 const VIEWPORT_MARGIN = 4;
 const DEFAULT_SHOW_DELAY_MS = 400;
+/** A GIF is scaled down to fit this square, keeping its aspect ratio. */
+const MEDIA_MAX_PX = 160;
 
 export function createTooltip(
 	parent: HTMLElement = document.body,
@@ -27,13 +34,24 @@ export function createTooltip(
 
 	let pending: ReturnType<typeof setTimeout> | undefined;
 
-	function render(anchor: Element, lines: readonly string[]): void {
+	function render(anchor: Element, lines: readonly string[], media?: CommentMedia): void {
 		const text = lines.filter((line) => line.length > 0).join('\n');
 		if (text === '') return;
 
 		element.textContent = text;
+		if (media && isTrustedMediaUrl(media.url)) {
+			const img = mediaImage(media);
+			// Without a known size the tooltip grows once the GIF arrives: re-place it.
+			img.addEventListener('load', () => {
+				if (!element.hidden && img.isConnected) place(anchor);
+			});
+			element.appendChild(img);
+		}
 		element.hidden = false;
+		place(anchor);
+	}
 
+	function place(anchor: Element): void {
 		const target = anchor.getBoundingClientRect();
 		const self = element.getBoundingClientRect();
 		const left = clamp(
@@ -46,14 +64,14 @@ export function createTooltip(
 		element.style.top = `${above < VIEWPORT_MARGIN ? target.bottom + EDGE_GAP : above}px`;
 	}
 
-	function show(anchor: Element, lines: readonly string[]): void {
+	function show(anchor: Element, lines: readonly string[], media?: CommentMedia): void {
 		clearTimeout(pending);
 		if (showDelayMs <= 0) {
-			render(anchor, lines);
+			render(anchor, lines, media);
 			return;
 		}
 		pending = setTimeout(() => {
-			render(anchor, lines);
+			render(anchor, lines, media);
 		}, showDelayMs);
 	}
 
@@ -61,6 +79,8 @@ export function createTooltip(
 		clearTimeout(pending);
 		pending = undefined;
 		element.hidden = true;
+		// Drop the text and any GIF, so a hidden tooltip isn't still animating one.
+		element.textContent = '';
 	}
 
 	function destroy(): void {
@@ -69,6 +89,24 @@ export function createTooltip(
 	}
 
 	return { show, hide, destroy };
+}
+
+function mediaImage(media: CommentMedia): HTMLImageElement {
+	const img = document.createElement('img');
+	img.className = 'ytph-tooltip-media';
+	// Decorative: the tooltip's text already says what the moment is.
+	img.alt = '';
+	img.decoding = 'async';
+	img.referrerPolicy = 'no-referrer';
+	if (media.width > 0 && media.height > 0) {
+		const scale = Math.min(1, MEDIA_MAX_PX / Math.max(media.width, media.height));
+		img.width = Math.round(media.width * scale);
+		img.height = Math.round(media.height * scale);
+	} else {
+		img.width = MEDIA_MAX_PX;
+	}
+	img.src = media.url;
+	return img;
 }
 
 const clamp = (value: number, min: number, max: number): number =>

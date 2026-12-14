@@ -77,4 +77,50 @@ describe('buildHighlights', () => {
 			'Long-form deep dive',
 		]);
 	});
+
+	describe('comment GIFs', () => {
+		const gif = { url: 'https://i.ytimg.com/a.webp', width: 200, height: 100 };
+		const other = { url: 'https://i.ytimg.com/b.webp', width: 50, height: 50 };
+
+		it('attaches the GIF of a comment that points at one moment', () => {
+			const out = buildHighlights({ comments: [{ text: '3:45 the drop', media: gif }] });
+			expect(out).toEqual([
+				{
+					seconds: 225,
+					stamp: '3:45',
+					labels: ['the drop'],
+					sources: ['comment'],
+					media: gif,
+				},
+			]);
+		});
+
+		it('counts the same moment written twice as one', () => {
+			const out = buildHighlights({
+				comments: [{ text: '3:45 the drop\n03:45 again', media: gif }],
+			});
+			expect(out[0]?.media).toEqual(gif);
+		});
+
+		it('leaves the GIF off when the comment has several timestamps', () => {
+			const out = buildHighlights({
+				comments: [{ text: '1:00 verse\n3:45 the drop', media: gif }],
+			});
+			expect(out.map((h) => h.media)).toEqual([undefined, undefined]);
+			expect(out.every((h) => !('media' in h))).toBe(true);
+		});
+
+		it('keeps the first GIF when several comments share a moment', () => {
+			const out = buildHighlights({
+				description: '3:45 Chorus',
+				comments: [
+					'3:45 lol',
+					{ text: '3:45 💀', media: gif },
+					{ text: '3:45 ok', media: other },
+				],
+			});
+			expect(out[0]?.media).toEqual(gif);
+			expect(out[0]?.labels[0]).toBe('Chorus');
+		});
+	});
 });

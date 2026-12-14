@@ -26,5 +26,57 @@
 	"openSourceComment": {
 		"message": "Go to comment",
 		"description": "Tooltip hint on the player highlight label when it links back to the comment the timestamp came from"
+	},
+	"settingHighlights": {
+		"message": "Show highlights",
+		"description": "Settings page: title of the switch that turns the extension's highlights on or off"
+	},
+	"settingHighlightsHint": {
+		"message": "Markers on the progress bar and highlight controls in the player.",
+		"description": "Settings page: explains what the Show highlights switch controls"
+	},
+	"settingGifs": {
+		"message": "Comment GIFs",
+		"description": "Settings page: title of the switch for showing GIFs from comments"
+	},
+	"settingGifsHint": {
+		"message": "Show the GIF from a timestamped comment when you hover its highlight.",
+		"description": "Settings page: explains what the Comment GIFs switch does"
+	},
+	"settingsPlayerControls": {
+		"message": "Player controls",
+		"description": "Settings page: heading of the section about what the extension adds to the player"
+	},
+	"settingNav": {
+		"message": "Previous and next buttons",
+		"description": "Settings page: switch for the previous/next highlight buttons in the player"
+	},
+	"settingLabel": {
+		"message": "Current highlight name",
+		"description": "Settings page: switch for the label showing the current highlight's name in the player"
+	},
+	"settingCount": {
+		"message": "Highlight count on the star button",
+		"description": "Settings page: switch for the number badge on the extension's star button"
+	},
+	"settingMenuItem": {
+		"message": "Switch in the player's settings menu",
+		"description": "Settings page: switch for the extension's item in YouTube's player settings menu"
+	},
+	"settingsSources": {
+		"message": "Find timestamps in",
+		"description": "Settings page: heading of the section about where timestamps are read from (followed by Video description, Comments)"
+	},
+	"settingDescription": {
+		"message": "Video description",
+		"description": "Settings page: switch for reading timestamps from the video description"
+	},
+	"settingDescriptionHint": {
+		"message": "Skipped when YouTube already shows chapters.",
+		"description": "Settings page: explains when description timestamps are not used"
+	},
+	"settingComments": {
+		"message": "Comments",
+		"description": "Settings page: switch for reading timestamps from the comments"
 	}
 }

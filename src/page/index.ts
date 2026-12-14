@@ -2,11 +2,12 @@
  * Page bridge — MAIN world, injected at `document_start`.
  *
  * The only code that touches YouTube's internals. Answers `query-player`,
- * performs `seek`, and pushes a fresh {@link PlayerState} whenever the SPA swaps
+ * performs `seek`, tags comment GIFs with their URLs, and pushes a fresh {@link PlayerState} whenever the SPA swaps
  * videos, the page DOM catches up, or the media element reports new metadata. Never touches the
  * extension's own UI — that is the content script's job.
  */
 import { onContentMessage, sendToContent } from '../shared/protocol';
+import { tagCommentMedia } from './comment-media';
 import { readPlayerState, seek } from './player';
 
 function pushPlayerState(): void {
@@ -21,6 +22,9 @@ onContentMessage((message) => {
 			break;
 		case 'seek':
 			seek(message.seconds);
+			break;
+		case 'tag-comment-media':
+			tagCommentMedia();
 			break;
 	}
 });

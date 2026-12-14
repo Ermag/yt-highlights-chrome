@@ -7,6 +7,8 @@
  * Two bundles, one per execution world (see src/manifest.json):
  *   src/page/index.ts     -> dist/page.js      (world: MAIN, document_start)
  *   src/content/index.ts  -> dist/content.js   (world: ISOLATED, document_end)
+ * plus the settings page (toolbar popup and options page):
+ *   src/options/index.ts  -> dist/options.js   (with options.html / options.css)
  */
 import * as esbuild from 'esbuild';
 import { cp, mkdir, readFile, rm, writeFile } from 'node:fs/promises';
@@ -41,6 +43,8 @@ async function copyAssets() {
 	await writeFile(`${outdir}/manifest.json`, `${JSON.stringify(manifest, null, '\t')}\n`);
 
 	await cp('src/styles/content.css', `${outdir}/content.css`);
+	await cp('src/options/options.html', `${outdir}/options.html`);
+	await cp('src/options/options.css', `${outdir}/options.css`);
 	await cp('img', `${outdir}/img`, { recursive: true });
 	await cp('_locales', `${outdir}/_locales`, { recursive: true });
 }
@@ -51,6 +55,7 @@ await mkdir(outdir, { recursive: true });
 const entries = [
 	{ in: 'src/content/index.ts', out: 'content' },
 	{ in: 'src/page/index.ts', out: 'page' },
+	{ in: 'src/options/index.ts', out: 'options' },
 ];
 
 if (watch) {
